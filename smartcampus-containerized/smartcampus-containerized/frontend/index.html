@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Campus UNMSM</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#070a08;--panel:#101713;--panel2:#0d1210;--border:#1f3328;--text:#e7f4ec;--dim:#8da195;--green:#3fcf7f;--amber:#f2a93c;--red:#e5484d;--gray:#77847c;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top,#102018 0,#070a08 45%,#030503 100%);color:var(--text);font-family:var(--sans);min-height:100vh}
+header{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border);background:rgba(7,10,8,.92);position:sticky;top:0;z-index:10;backdrop-filter:blur(12px)}
+h1{font-size:1rem;margin:0;letter-spacing:.18em;font-weight:700}
+.subtitulo{display:block;margin-top:5px;font-family:var(--mono);font-size:.7rem;color:var(--dim);letter-spacing:.05em}
+.reloj{font-family:var(--mono);font-size:.82rem;color:var(--green);display:flex;align-items:center;gap:8px}
+.pulso{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px rgba(63,207,127,.8);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+main{padding:20px;display:grid;grid-template-columns:1.6fr 1fr;gap:18px;max-width:1440px;margin:0 auto}
+.panel{background:linear-gradient(180deg,rgba(16,23,19,.96),rgba(10,15,12,.96));border:1px solid var(--border);border-radius:10px;padding:16px;box-shadow:0 18px 45px rgba(0,0,0,.25)}
+.panel-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:.76rem;font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+#map{height:520px;border-radius:8px;border:1px solid var(--border);overflow:hidden;background:#101713}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.stack{display:flex;flex-direction:column;gap:18px}
+.list{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--panel2);border:1px solid var(--border);border-left:4px solid var(--gray);border-radius:7px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:13px}
+.card.state-2{border-left-color:var(--green)}
+.card.state-1{border-left-color:var(--amber)}
+.card.state-0{border-left-color:var(--red)}
+.dot{width:13px;height:13px;border-radius:50%;background:var(--gray)}
+.state-2 .dot{background:var(--green);box-shadow:0 0 10px rgba(63,207,127,.65)}
+.state-1 .dot{background:var(--amber);box-shadow:0 0 10px rgba(242,169,60,.65)}
+.state-0 .dot{background:var(--red);box-shadow:0 0 10px rgba(229,72,77,.65)}
+.name{font-weight:650;font-size:.92rem}
+.detail{font-family:var(--mono);font-size:.73rem;color:var(--dim);margin-top:3px;line-height:1.45}
+.status{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;text-align:right;color:var(--gray)}
+.state-2 .status{color:var(--green)}
+.state-1 .status{color:var(--amber)}
+.state-0 .status{color:var(--red)}
+.risk-row{margin-bottom:12px}
+.risk-head{display:flex;justify-content:space-between;font-size:.84rem;margin-bottom:5px;gap:8px}
+.risk-value{font-family:var(--mono);font-weight:700}
+.risk-track{height:7px;background:#17251d;border-radius:99px;overflow:hidden}
+.risk-bar{height:100%;border-radius:99px;width:0;background:var(--gray);transition:width .4s ease}
+canvas{width:100%;height:170px}
+label{font-family:var(--mono);font-size:.68rem;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+form{display:flex;flex-direction:column;gap:10px}
+select,textarea{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:6px;font:inherit;font-size:.85rem}
+textarea{min-height:76px;resize:vertical}
+button{border:0;border-radius:6px;background:var(--green);color:#04110a;font-weight:700;padding:11px;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+.report{border:1px solid var(--border);border-radius:7px;padding:10px 12px;background:var(--panel2);font-size:.8rem}
+.report-head{display:flex;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:.68rem;color:var(--dim)}
+.report-type{font-weight:700;margin-top:5px}.report-desc{color:var(--dim);margin-top:4px;line-height:1.35}.ok{color:var(--green)}.pending{color:var(--amber)}
+.toast{position:fixed;right:22px;bottom:22px;background:var(--panel);border:1px solid var(--green);color:var(--text);padding:12px 16px;border-radius:8px;opacity:0;transform:translateY(8px);transition:all .2s ease;pointer-events:none;z-index:30;font-size:.86rem}
+.toast.visible{opacity:1;transform:translateY(0)}
+@media(max-width:1050px){main{grid-template-columns:1fr}.grid{grid-template-columns:1fr}#map{height:420px}}
+</style>
+</head>
+<body>
+<header>
+<div><h1>SMART CAMPUS · UNMSM</h1><span class="subtitulo">Monitoreo de energía en tiempo real</span></div>
+<div class="reloj"><span class="pulso"></span><span id="clock">--:--:--</span></div>
+</header>
+<main>
+<section>
+<div class="panel"><div class="panel-title"><span>Mapa de estado eléctrico</span><span id="updated">sin datos</span></div><div id="map"></div></div>
+<div class="grid">
+<div class="panel"><div class="panel-title"><span>Facultades</span></div><div class="list" id="state-list"></div></div>
+<div class="panel"><div class="panel-title"><span>Histórico de voltaje</span><select id="chart-select"></select></div><canvas id="chart"></canvas></div>
+</div>
+</section>
+<aside class="stack">
+<div class="panel"><div class="panel-title"><span>Riesgo predictivo</span></div><div id="risk-list"></div></div>
+<div class="panel"><div class="panel-title"><span>Reportar falla</span></div><form id="report-form"><label for="report-faculty">Facultad</label><select id="report-faculty" required></select><label for="report-type">Tipo de falla</label><select id="report-type" required><option>Corte total de energía</option><option>Falla en tomacorrientes</option><option>Luz intermitente</option><option>Equipo de laboratorio sin alimentación</option><option>Otro</option></select><label for="report-description">Descripción</label><textarea id="report-description" maxlength="800" placeholder="Ej: Lab 3, segundo piso, tomacorrientes sin alimentación."></textarea><button type="submit">Enviar reporte</button></form></div>
+<div class="panel"><div class="panel-title"><span>Reportes recientes</span></div><div class="list" id="report-list"></div></div>
+</aside>
+</main>
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const API_BASE="/api";
+const POLL_MS=4000;
+const COLORS={0:"#e5484d",1:"#f2a93c",2:"#3fcf7f",stale:"#77847c"};
+const LABELS={0:"SIN LUZ",1:"CON GENERADOR",2:"RED NORMAL"};
+let faculties=[];
+let map=null;
+let markers={};
+let chart=document.getElementById("chart");
+let ctx=chart.getContext("2d");
+function text(node,value){node.textContent=value==null?"":String(value);return node}
+function make(tag,className){const node=document.createElement(tag);if(className)node.className=className;return node}
+function clear(node){while(node.firstChild)node.removeChild(node.firstChild)}
+function clock(){document.getElementById("clock").textContent=new Date().toLocaleTimeString("es-PE")}
+function stateColor(item){return item.telemetria_activa?COLORS[item.estado]||COLORS.stale:COLORS.stale}
+function stateLabel(item){if(!item.fecha_hora)return"SIN DATOS";if(!item.telemetria_activa)return"SIN TELEMETRÍA";return LABELS[item.estado]||"DESCONOCIDO"}
+function initMap(items){map=L.map("map",{zoomControl:true}).setView([-12.056,-77.084],17);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);items.forEach(item=>{markers[item.id]=L.circleMarker([item.latitud,item.longitud],{radius:12,color:COLORS.stale,fillColor:COLORS.stale,fillOpacity:.8,weight:2}).addTo(map).bindPopup(item.nombre)})}
+function updateMarkers(items){items.forEach(item=>{const marker=markers[item.facultad_id];if(marker){const color=stateColor(item);marker.setStyle({color,fillColor:color});marker.bindPopup(`${item.nombre}: ${stateLabel(item)}`)}})}
+function renderState(items){const list=document.getElementById("state-list");clear(list);items.forEach(item=>{const active=Boolean(item.telemetria_activa);const card=make("div",`card ${active?`state-${item.estado}`:""}`);card.appendChild(make("span","dot"));const body=make("div");const name=text(make("div","name"),item.nombre);body.appendChild(name);const detail=make("div","detail");const metrics=item.voltaje==null?"Sin datos aún":`V: ${Number(item.voltaje).toFixed(1)}V · I: ${Number(item.corriente).toFixed(2)}A`;
+const age=item.segundos_desde_lectura==null?"":` · hace ${item.segundos_desde_lectura}s`;
+text(detail,`${metrics}${item.tiene_generador?" · tiene generador":""}${age}`);body.appendChild(detail);card.appendChild(body);card.appendChild(text(make("div","status"),stateLabel(item)));list.appendChild(card)})}
+async function renderRisk(){const list=document.getElementById("risk-list");clear(list);for(const faculty of faculties){const row=make("div","risk-row");const head=make("div","risk-head");head.appendChild(text(make("span"),faculty.nombre));const value=make("span","risk-value");head.appendChild(value);row.appendChild(head);const track=make("div","risk-track");const bar=make("div","risk-bar");track.appendChild(bar);row.appendChild(track);try{const resp=await fetch(`${API_BASE}/prediccion/${faculty.id}`);const data=await resp.json();if(!resp.ok||data.riesgo_corte==null){text(value,"sin datos");bar.style.width="0";bar.style.background=COLORS.stale}else{const color=data.nivel==="alto"?COLORS[0]:data.nivel==="medio"?COLORS[1]:COLORS[2];text(value,data.riesgo_porcentaje);value.style.color=color;bar.style.width=`${Math.max(0,Math.min(100,data.riesgo_corte*100))}%`;bar.style.background=color}}catch(e){text(value,"sin conexión");bar.style.background=COLORS.stale}list.appendChild(row)}}
+async function drawChart(facultyId){try{const resp=await fetch(`${API_BASE}/historico/${facultyId}?limite=60`);const data=await resp.json();const width=chart.width=chart.offsetWidth;const height=chart.height=170;ctx.clearRect(0,0,width,height);ctx.font="12px monospace";if(!Array.isArray(data)||data.length===0){ctx.fillStyle="#8da195";ctx.fillText("Sin lecturas históricas",10,height/2);return}const voltages=data.map(row=>Number(row.voltaje));const max=Math.max(...voltages,15);const step=width/Math.max(data.length-1,1);ctx.strokeStyle="#1f3328";ctx.lineWidth=1;for(let i=0;i<=4;i++){const y=height/4*i;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke()}ctx.beginPath();ctx.strokeStyle=COLORS[2];ctx.lineWidth=2;data.forEach((row,index)=>{const x=index*step;const y=height-(Number(row.voltaje)/max)*height;if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke();data.forEach((row,index)=>{if(row.estado===0){const x=index*step;const y=height-(Number(row.voltaje)/max)*height;ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle=COLORS[0];ctx.fill()}})}catch(e){ctx.clearRect(0,0,chart.width,chart.height);ctx.fillStyle="#8da195";ctx.fillText("No se pudo cargar el histórico",10,80)}}
+async function loadReports(){const list=document.getElementById("report-list");clear(list);try{const resp=await fetch(`${API_BASE}/reportes`);const reports=await resp.json();if(!Array.isArray(reports)||reports.length===0){list.appendChild(text(make("div","detail"),"Aún no hay reportes registrados."));return}reports.slice(0,15).forEach(report=>{const item=make("div","report");const head=make("div","report-head");const left=make("span");const date=new Date(report.fecha_hora).toLocaleString("es-PE");text(left,`${report.facultad_nombre} · ${date}`);const badge=make("span",report.estado_reporte==="atendido"?"ok":"pending");text(badge,String(report.estado_reporte).toUpperCase());head.appendChild(left);head.appendChild(badge);item.appendChild(head);item.appendChild(text(make("div","report-type"),report.tipo_falla));if(report.descripcion){item.appendChild(text(make("div","report-desc"),report.descripcion))}list.appendChild(item)})}catch(e){list.appendChild(text(make("div","detail"),"No se pudieron cargar los reportes."))}}
+function loadSelects(){const report=document.getElementById("report-faculty");const chartSelect=document.getElementById("chart-select");clear(report);clear(chartSelect);faculties.forEach(faculty=>{const a=make("option");a.value=faculty.id;text(a,faculty.nombre);report.appendChild(a);const b=make("option");b.value=faculty.id;text(b,faculty.nombre);chartSelect.appendChild(b)})}
+function showToast(message){const toast=document.getElementById("toast");text(toast,message);toast.classList.add("visible");setTimeout(()=>toast.classList.remove("visible"),2600)}
+async function refreshState(){try{const resp=await fetch(`${API_BASE}/estado`);const items=await resp.json();renderState(items);updateMarkers(items);document.getElementById("updated").textContent="actualizado "+new Date().toLocaleTimeString("es-PE")}catch(e){document.getElementById("updated").textContent="sin conexión"}}
+document.getElementById("report-form").addEventListener("submit",async event=>{event.preventDefault();const payload={facultad_id:Number(document.getElementById("report-faculty").value),tipo_falla:document.getElementById("report-type").value,descripcion:document.getElementById("report-description").value};try{const resp=await fetch(`${API_BASE}/reportes`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});if(resp.ok){event.target.reset();showToast("Reporte registrado");loadReports()}else{const data=await resp.json();showToast(data.error||"No se pudo registrar")}}catch(e){showToast("Servidor no disponible")}});
+document.getElementById("chart-select").addEventListener("change",event=>drawChart(Number(event.target.value)));
+async function init(){setInterval(clock,1000);clock();const resp=await fetch(`${API_BASE}/facultades`);faculties=await resp.json();loadSelects();initMap(faculties);await refreshState();await renderRisk();await drawChart(faculties[0].id);await loadReports();setInterval(refreshState,POLL_MS);setInterval(renderRisk,POLL_MS*2);setInterval(()=>drawChart(Number(document.getElementById("chart-select").value)),POLL_MS);setInterval(loadReports,POLL_MS*3)}
+init().catch(()=>{document.getElementById("updated").textContent="backend no disponible"});
+</script>
+</body>
+</html>

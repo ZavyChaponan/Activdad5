@@ -1,0 +1,57 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    ports:
+      - "${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - broker_data:/mosquitto/data
+  api:
+    build:
+      context: ./server
+      dockerfile: Containerfile
+    image: smartcampus-api:local
+    restart: unless-stopped
+    environment:
+      SMARTCAMPUS_DB_PATH: /data/smartcampus.db
+      SMARTCAMPUS_MODEL_PATH: /data/modelo_prediccion.joblib
+      SMARTCAMPUS_ALLOWED_ORIGINS: "${SMARTCAMPUS_ALLOWED_ORIGINS:-}"
+      SMARTCAMPUS_STALE_AFTER_SECONDS: "${SMARTCAMPUS_STALE_AFTER_SECONDS:-15}"
+      SMARTCAMPUS_LOG_LEVEL: "${SMARTCAMPUS_LOG_LEVEL:-INFO}"
+    ports:
+      - "${API_PORT:-5000}:5000"
+    volumes:
+      - smartcampus_data:/data
+    depends_on:
+      - broker
+  subscriber:
+    build:
+      context: ./server
+      dockerfile: Containerfile
+    image: smartcampus-api:local
+    restart: unless-stopped
+    command: ["python", "-m", "smartcampus.mqtt_subscriber"]
+    environment:
+      SMARTCAMPUS_DB_PATH: /data/smartcampus.db
+      SMARTCAMPUS_MODEL_PATH: /data/modelo_prediccion.joblib
+      SMARTCAMPUS_MQTT_HOST: broker
+      SMARTCAMPUS_MQTT_PORT: "1883"
+      SMARTCAMPUS_LOG_LEVEL: "${SMARTCAMPUS_LOG_LEVEL:-INFO}"
+    volumes:
+      - smartcampus_data:/data
+    depends_on:
+      - broker
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+    image: smartcampus-frontend:local
+    restart: unless-stopped
+    ports:
+      - "${DASHBOARD_PORT:-8080}:8080"
+    depends_on:
+      - api
+volumes:
+  smartcampus_data:
+  broker_data:
